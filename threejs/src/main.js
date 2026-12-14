@@ -2,7 +2,7 @@ import './style.css';
 import { positionStudioUpright } from './utils/studioPositioning.js';
 import { VtHViewer } from './viewer.js';
 import { loadModel } from './modelLoader.js';
-import { ComponentExplorer, CATEGORIES } from './componentExplorer.js';
+import { ComponentExplorer, CATEGORIES, GROUPS } from './componentExplorer.js';
 import { describeComponent } from './componentDescriptions.js';
 
 // Public-facing VtH model explorer. The GLB and its geometry are unchanged.
@@ -21,6 +21,9 @@ function setSelectedPart(object, entry) {
     : 'Click a visible part of the model to explore it.';
   $('selection-description').textContent = part?.description
     || 'Choose a part to learn about its place in the structure.';
+  if (entry?.id === 'roofEndScrew') {
+    $('selection-description').textContent = object?.userData?.publication_status || 'Provisional roof connection trial; not an approved fastening schedule.';
+  }
   $('selection-description').hidden = false;
 }
 
@@ -48,30 +51,56 @@ function updateVisibility() {
       current = current.parent;
     }
   }
+  syncInspection();
   renderCategories();
 }
+const expandedGroups = new Set();
+const hardwareIds = new Set([...GROUPS.find(g => g.id === 'fasteners').children.map(c => c.id), 'tie', 'hanger']);
+let inspectionSnapshot = null;
+const inspectButton = document.createElement('button');
+inspectButton.type = 'button';
+inspectButton.className = 'fastener-inspection';
+inspectButton.textContent = 'Inspect fasteners';
+inspectButton.setAttribute('aria-pressed', 'false');
+$('component-list').before(inspectButton);
+function syncInspection() {
+  inspectButton.disabled = !explorer;
+  inspectButton.textContent = inspectionSnapshot ? 'Restore previous view' : 'Inspect fasteners';
+  inspectButton.setAttribute('aria-pressed', String(inspectionSnapshot !== null));
+}
+inspectButton.addEventListener('click', () => {
+  if (!explorer) return;
+  if (inspectionSnapshot) { visibleIds = inspectionSnapshot; inspectionSnapshot = null; }
+  else { inspectionSnapshot = new Set(visibleIds); visibleIds = new Set(hardwareIds); expandedGroups.add('fasteners'); }
+  updateVisibility();
+});
+syncInspection();
 function renderCategories() {
   const list = $('component-list');
   list.replaceChildren();
   if (!explorer) return;
-  for (const { id, count } of explorer.getCounts()) {
-    if (count === 0) continue;
-    const label = document.createElement('label');
-    label.className = 'component-row';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.checked = visibleIds.has(id);
-    input.setAttribute('aria-label', `Show ${displayLabels[id] || id}`);
-    input.addEventListener('change', () => {
-      if (input.checked) visibleIds.add(id);
-      else visibleIds.delete(id);
-      updateVisibility();
-    });
-    const title = document.createElement('span');
-    title.className = 'component-title';
-    title.textContent = displayLabels[id] || id;
-    label.append(input, title);
-    list.append(label);
+  const counts = new Map(explorer.getCounts().map(c => [c.id,c.count]));
+  function row(label, ids, count, child=false) {
+    const el = document.createElement('label'); el.className = 'component-row' + (child ? ' component-child' : '');
+    const input = document.createElement('input'); input.type='checkbox';
+    input.checked = ids.every(id => visibleIds.has(id));
+    input.indeterminate = !input.checked && ids.some(id => visibleIds.has(id));
+    input.setAttribute('aria-label', `Show ${label}`);
+    input.addEventListener('change', () => { for (const id of ids) { if(input.checked) visibleIds.add(id); else visibleIds.delete(id); } updateVisibility(); });
+    const title=document.createElement('span'); title.className='component-title'; title.textContent=label;
+    const number=document.createElement('span'); number.className='component-count'; number.textContent=count;
+    el.append(input,title,number); return el;
+  }
+  for (const group of GROUPS) {
+    const children=group.children.filter(c => counts.get(c.id)>0); if (!children.length) continue;
+    const section=document.createElement('section'); section.className='component-group';
+    const head=document.createElement('div'); head.className='component-group-head';
+    const button=document.createElement('button'); button.type='button'; button.className='component-expand';
+    button.textContent=expandedGroups.has(group.id)?'▾':'▸'; button.setAttribute('aria-label',`Expand or collapse ${group.label}`); button.setAttribute('aria-expanded',String(expandedGroups.has(group.id)));
+    button.addEventListener('click',()=>{ if(expandedGroups.has(group.id)) expandedGroups.delete(group.id); else expandedGroups.add(group.id); renderCategories(); });
+    head.append(button,row(group.label,children.map(c=>c.id),children.reduce((sum,c)=>sum+counts.get(c.id),0))); section.append(head);
+    if(expandedGroups.has(group.id)) for(const c of children) section.append(row(c.label,[c.id],counts.get(c.id),true));
+    list.append(section);
   }
 }
 // Loading treatment: show real transfer progress, then wait for parsing
@@ -170,9 +199,10 @@ async function loadStudio() {
     });
     viewer.setModel(root);
     explorer = new ComponentExplorer(root);
+    inspectionSnapshot = null;
     visibleIds = new Set(CATEGORIES.map(c => c.id));
     updateVisibility();
-    setStatus('Explore freely', 'ready');
+    setStatus('Design study — not construction approved', 'ready');
     document.querySelector('.viewport').setAttribute('aria-busy', 'false');
     console.info(`VtH ready in ${((performance.now() - startedAt) / 1000).toFixed(2)} s`);
     // Wait for the first painted model frame. Handle reduced-motion and
@@ -198,6 +228,7 @@ loadingRetry.addEventListener('click', () => { void loadStudio(); });
 
 $('reset-btn').addEventListener('click', () => viewer.reset());
 $('show-all-btn').addEventListener('click', () => {
+  inspectionSnapshot = null;
   visibleIds = new Set(CATEGORIES.map(c => c.id));
   updateVisibility();
 });

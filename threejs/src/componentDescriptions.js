@@ -1,3 +1,4 @@
+import { GROUPS } from './publicationCategories.js';
 import { mobilityRole } from './componentExplorer.js';
 // VtH public-facing component guide.
 // Descriptions describe general framing functions, not engineering verification.
@@ -53,5 +54,7 @@ export function describeComponent(object, entry) {
   }
   const description = ROLES[leaf];
   if (description) return { title: description[0], description: description[1], leaf };
+  const role = GROUPS.flatMap(g => g.children).find(c => c.id === entry.id);
+  if (role) return {title: role.label, description: 'Modeled component in this family. Classification is for exploration, not engineering verification.', leaf: entry.id};
   return { title: 'Structural component', description: 'Select and inspect this part within the VtH assembly.', leaf };
 }

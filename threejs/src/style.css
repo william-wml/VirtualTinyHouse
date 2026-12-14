@@ -125,3 +125,8 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible,input:
 .component-row input:focus-visible{outline:3px solid #9d5d11;outline-offset:4px}
 .edges-control input:focus-visible{outline:3px solid #9d5d11;outline-offset:4px}
 @media (prefers-reduced-motion:reduce){.loading-track.indeterminate .loading-fill{animation:none!important;left:0;width:100%!important}}
+
+.component-list{grid-template-columns:1fr}.component-group-head{display:flex;align-items:center;gap:6px}.component-group-head .component-row{flex:1;min-width:0}.component-expand{border:0;background:transparent;color:inherit;cursor:pointer;padding:8px;font-size:16px}.component-child{padding-left:30px;min-height:36px}.component-row input:indeterminate{background:#2b5145;border-color:#2b5145}.component-row input:indeterminate:after{content:'–';color:white;position:absolute;left:3px;top:-2px}.component-group{min-width:0}
+
+.fastener-inspection { width: 100%; margin: 0 0 .65rem; }
+.fastener-inspection[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }

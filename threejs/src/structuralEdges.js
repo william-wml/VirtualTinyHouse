@@ -1,3 +1,4 @@
+import { classify } from './componentExplorer.js';
 import * as THREE from 'three';
 
 // VtH architectural edge overlay, inspired by Blender's solid viewport.
@@ -41,8 +42,8 @@ export class StructuralEdges {
     const candidates = [];
     root.traverse(object => {
       if (!object.isMesh || object.userData?.vthEdgeOverlay) return;
-      const category = object.userData?.vth_category;
-      if (!ARCHITECTURAL_CATEGORIES.has(category)) return;
+      const [role] = classify(object);
+      if (!new Set(['lsl','upper','lower','ledger','perimeterOther','saddle','joist','floorBlock','floorOther','hanger','wallStud','wallBlock','wallOther','partitionStud','partitionOther','roofJoist','roofBlock','roofOther']).has(role)) return;
       if (!object.geometry?.getAttribute('position')) return;
       if (triangleCount(object.geometry) > MAX_TRIANGLES_PER_GEOMETRY) return;
       candidates.push(object);

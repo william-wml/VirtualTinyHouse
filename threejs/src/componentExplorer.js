@@ -1,13 +1,8 @@
+import { GROUPS, PUBLICATION_ROLES } from './publicationCategories.js';
 // VtH Interactive Model Explorer — public categories anchored to Blender's
 // exported vth_category metadata. No source GLB edits are required.
-export const CATEGORIES = [
-  { id: 'roof', label: 'Roof framing' },
-  { id: 'walls', label: 'Wall framing' },
-  { id: 'floorJoists', label: 'Floor framing' },
-  { id: 'perimeter', label: 'Perimeter & ledgers' },
-  { id: 'casters', label: 'Casters & saddles' },
-  { id: 'fasteners', label: 'Fasteners' },
-];
+export { GROUPS };
+export const CATEGORIES = GROUPS.flatMap(g => g.children);
 
 // These keys are written by the Blender exporter on each renderable mesh.
 // Built-up beams and ledgers remain separate in Blender, but share a concise
@@ -68,7 +63,18 @@ export function mobilityRole(object) {
   return null;
 }
 
-function classify(object, path) {
+export function classify(object, path = []) {
+  const d0 = object.userData || {};
+  const record = PUBLICATION_ROLES[d0.source_name];
+  if (Array.isArray(record) && record[1] === d0.source_collection && record[2] === d0.structural_category) return [record[0], 'pub12e-inventory'];
+  if (d0.structural_category) return ['review', 'unmapped-publication'];
+  const legacy = d0.vth_category;
+  const leaf = {VTH_ROOF_FRAMING:'roofJoist',VTH_ROOF_BLOCKS:'roofBlock',VTH_ROOF_COVERING:'roofOther',VTH_WALL_STUDS:'wallStud',VTH_WALL_PLATES:'wallOther',VTH_WALL_HEADERS:'wallOther',VTH_WALL_BLOCKS:'wallBlock',VTH_FLOOR_JOISTS:'joist',VTH_FLOOR_BLOCKS:'floorBlock',VTH_FLOOR_HANGERS:'hanger',VTH_FLOOR_SUBFLOOR:'subfloor',VTH_FLOOR_LEDGERS:'ledger',VTH_BUILT_UP_BEAMS:'perimeterOther',VTH_CASTERS:'caster',VTH_SADDLES:'saddle',VTH_FASTENERS_LEDGER:'fastenerOther',VTH_FASTENERS_PLATES:'fastenerOther',VTH_FASTENERS_OTHER:'fastenerOther'}[legacy];
+  if (leaf) return [leaf,'legacy-metadata'];
+  return ['review','unmapped'];
+}
+
+function oldClassify(object, path) {
   if (mobilityRole(object)) return ['casters', 'pub10-mobility'];
   const raw = object.userData?.vth_category;
   if (typeof raw === 'string' && raw.trim()) {
