@@ -2,6 +2,7 @@
 // Run from the threejs directory: npm run audit
 // This checks the bundled model and project structure, not browser rendering.
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
 const base = resolve(import.meta.dirname, '..');
@@ -16,7 +17,7 @@ const required = [
   'index.html', 'package.json', 'src/main.js', 'src/viewer.js',
   'src/lighting.js', 'src/structuralEdges.js', 'src/componentExplorer.js',
   'src/componentDescriptions.js', 'src/utils/studioPositioning.js',
-  'public/models/VtH.glb'
+  'public/models/VtH.glb', 'src/publicationCategories.js'
 ];
 for (const path of required) pass(`Required file ${path}`, existsSync(resolve(base, path)));
 
@@ -26,7 +27,7 @@ for (const id of [
   'viewer', 'model-loading', 'loading-title', 'loading-message',
   'loading-track', 'loading-fill', 'loading-percent', 'loading-retry',
   'component-list', 'reset-btn', 'show-all-btn', 'edges-toggle',
-  'selection-name', 'selection-category', 'selection-description',
+  'selection-name', 'selection-description',
   'focus-btn', 'clear-btn', 'status'
 ]) pass(`UI element #${id}`, new RegExp(`id=["']${id}["']`).test(html));
 
@@ -46,29 +47,31 @@ if (existsSync(url)) {
       const nodes = gltf.nodes ?? [];
       const meshNodes = nodes.filter(node => Number.isInteger(node.mesh));
       const meshes = gltf.meshes ?? [];
-      const sourceIds = meshNodes.map(node => node.extras?.vth_source_object);
       const categoryCounts = {};
-      const casterCounts = {};
-      const fastenerRefs = new Map();
-      let fastenerCount = 0;
-      for (const node of meshNodes) {
-        const e = node.extras ?? {};
-        categoryCounts[e.vth_category ?? 'MISSING'] = (categoryCounts[e.vth_category ?? 'MISSING'] ?? 0) + 1;
-        if (e.vth_assembly) casterCounts[e.vth_assembly] = (casterCounts[e.vth_assembly] ?? 0) + 1;
-        if (e.vth_representation === 'BASE_GEOMETRY_SHARED') {
-          fastenerCount++;
-          if (!fastenerRefs.has(e.vth_geometry_fingerprint)) fastenerRefs.set(e.vth_geometry_fingerprint, new Set());
-          fastenerRefs.get(e.vth_geometry_fingerprint).add(node.mesh);
+      const casterCounts = new Map();
+      const fasteners = meshNodes.filter(n => n.extras?.vth_category === 'VTH_FASTENERS_OTHER');
+      for (const n of meshNodes) {
+        const e = n.extras ?? {};
+        const category = e.structural_category ?? 'MISSING';
+        categoryCounts[category] = (categoryCounts[category] ?? 0) + 1;
+        const id = /^STUDIO_CASTER_INSTANCE_(\d{2}) \|/.exec(e.source_name ?? '')?.[1];
+        if (id) {
+          if (!casterCounts.has(id)) casterCounts.set(id, []);
+          casterCounts.get(id).push(e.original_object);
         }
       }
-      // v5.9 baseline; adjust expectations deliberately when a new export is approved.
-      pass('1,578 renderable GLB nodes', meshNodes.length === 1578, `found ${meshNodes.length}`);
-      pass('561 GLB mesh definitions', meshes.length === 561, `found ${meshes.length}`);
-      pass('Every mesh has source/category metadata', meshNodes.every(node => node.extras?.vth_source_object && node.extras?.vth_category));
-      pass('10 caster assemblies with 7 components each', Object.keys(casterCounts).length === 10 && Object.values(casterCounts).every(c => c === 7));
-      pass('240 base-geometry fasteners / six shared definitions', fastenerCount === 240 && fastenerRefs.size === 6 && [...fastenerRefs.values()].every(refs => refs.size === 1));
-      const sill = meshNodes.filter(node => node.extras?.vth_source_object === '04-0001-001.10567');
-      pass('Window rough sill included once', sill.length === 1 && sill[0].extras?.vth_category === 'VTH_WALL_BLOCKS');
+      pass('PUB12G exact publication binary SHA-256', createHash('sha256').update(bytes).digest('hex') === 'd78f2e4bc78f078757acf054d48df07aa7baea099d8b28f3528bf2b274afd800');
+      pass('3216 mesh nodes', meshNodes.length === 3216);
+      pass('404 mesh definitions, all referenced', meshes.length === 404 && new Set(meshNodes.map(n=>n.mesh)).size === 404 && meshNodes.every(n=>n.mesh>=0 && n.mesh<meshes.length));
+      pass('Complete source and structural metadata', meshNodes.every(n=>['original_object','source_name','source_collection','structural_category'].every(k=>typeof n.extras?.[k]==='string' && n.extras[k].trim().length>0)));
+      pass('Ten caster assemblies, seven distinct components each', casterCounts.size===10 && Array.from({length:10},(_,i)=>String(i+1).padStart(2,'0')).every(id=>casterCounts.get(id)?.length===7 && new Set(casterCounts.get(id)).size===7));
+      console.log('Caster inventory:', Object.fromEntries(casterCounts));
+      const refs = new Set(fasteners.map(n=>n.mesh));
+      pass('691 recovered fasteners use shared geometry', fasteners.length===691 && refs.size===5, `found ${fasteners.length} nodes / ${refs.size} definitions`);
+      pass('36 recovered hurricane ties', meshNodes.filter(n=>n.extras?.vth_category==='VTH_ROOF_HURRICANE_TIES').length===36);
+      pass('Recovered connection metadata', meshNodes.filter(n=>n.extras?.vth_category).length===727 && meshNodes.filter(n=>n.extras?.vth_category).every(n=>n.extras.connection_family && n.extras.publication_status));
+      const sill = meshNodes.filter(n=>n.extras?.original_object==='04-0001-001.10567');
+      pass('Window rough sill included once', sill.length===1 && sill[0].extras.structural_category==='03 Exterior walls');
       console.log(`\nGLB: ${(bytes.length/1048576).toFixed(2)} MiB | ${meshNodes.length} mesh nodes | ${meshes.length} geometry definitions`);
       console.log('Export categories:', categoryCounts);
     } catch (error) {
