@@ -45,9 +45,9 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible,input:
 .edges-control input{width:17px;height:17px;accent-color:#2b5145;cursor:pointer}
 
 
-/* v9: refined component selection; matches warm amber model highlight. */
-.selection-panel:has(#focus-btn:not(:disabled)) .selection-name{color:#946118}
-.selection-panel:has(#focus-btn:not(:disabled)){border-top-color:#d5b36a}
+/* v9: refined component selection; matches red model highlight. */
+.selection-panel:has(#focus-btn:not(:disabled)) .selection-name{color:#b00000}
+.selection-panel:has(#focus-btn:not(:disabled)){border-top-color:#ff0000}
 
 /* v10: discreet public component information card. */
 .selection-panel{padding-top:22px}

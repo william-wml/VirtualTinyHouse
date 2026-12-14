@@ -164,7 +164,7 @@ async function loadStudio() {
     loadingTrack.removeAttribute('aria-valuenow');
     loadingTrack.classList.add('indeterminate');
     const root = positionStudioUpright(model, {
-      rotationX: -Math.PI / 2,
+      rotationX: 0,
       groundClearance: 0.02,
       centerHorizontally: true,
     });

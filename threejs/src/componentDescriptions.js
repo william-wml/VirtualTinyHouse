@@ -1,3 +1,4 @@
+import { mobilityRole } from './componentExplorer.js';
 // VtH public-facing component guide.
 // Descriptions describe general framing functions, not engineering verification.
 // Original model names and GLB metadata remain untouched.
@@ -27,7 +28,16 @@ export function describeComponent(object, entry) {
   if (!object || !entry) return null;
   const data = object.userData || {};
   const leaf = safe(data.vth_category);
-  const source = safe(data.vth_source_object) || safe(object.name);
+  const source = safe(data.vth_source_object) || safe(data.source_name) || safe(object.name);
+  const mobility = mobilityRole(object);
+  if (mobility === 'saddle' || mobility === 'saddle-plate') return {
+    title: mobility === 'saddle-plate' ? 'Steel saddle bearing plate' : 'Steel caster saddle',
+    description: 'A steel interface between the caster assembly and timber framing.', leaf: 'VTH_SADDLES'
+  };
+  if (mobility === 'caster') {
+    const title = /MOUNTING_PLATE/i.test(source) ? 'Caster mounting plate' : /WHEEL/i.test(source) ? 'Caster wheel' : /FORK/i.test(source) ? 'Caster fork' : 'Caster axle hardware';
+    return { title, description: 'Part of the modeled caster assembly.', leaf: 'VTH_CASTERS' };
+  }
   if (data.vth_component_role === 'WINDOW_ROUGH_SILL') {
     return { title: 'Window rough sill', description: 'Horizontal framing at the lower edge of a window opening.', leaf };
   }

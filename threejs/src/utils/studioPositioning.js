@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export function positionStudioUpright(
   gltfScene,
   {
-    rotationX = -Math.PI / 2,
+    rotationX = 0,
     groundClearance = 0.02,
     centerHorizontally = true
   } = {}
@@ -16,9 +16,7 @@ export function positionStudioUpright(
   root.userData.vthPositioned = true;
   root.add(gltfScene);
 
-  // Source Studio was constructed with Blender's Y axis vertical.
-  // The glTF Y-up conversion places that original axis along glTF Z.
-  // Negative 90 degrees on X maps caster-side -Z to viewer-side -Y.
+  // PUB.10 is already Y-up. Legacy exports may request an explicit rotation.
   root.rotation.x = rotationX;
   root.updateMatrixWorld(true);
 

@@ -56,13 +56,29 @@ function fallbackCategory(path) {
   return [null, 'unclassified'];
 }
 
+// PUB.10 uses source_name and structural_category rather than legacy leaf tags.
+export function mobilityRole(object) {
+  const d = object.userData || {};
+  const source = String(d.source_name || d.original_object || object.name || '').replace(/^PUB\s*\|\s*/, '');
+  if (/^STUDIO_CASTER_INSTANCE_\d+\s*\|/i.test(source)) return 'caster';
+  if (d.structural_category === '01 Chassis' && d.source_collection === '2026.11.09') {
+    if (/^Unified Exterior Manifold(?:\.\d+)?$/i.test(source)) return 'saddle';
+    if (/^top_Plate(?:\.\d+)?$/i.test(source)) return 'saddle-plate';
+  }
+  return null;
+}
+
 function classify(object, path) {
+  if (mobilityRole(object)) return ['casters', 'pub10-mobility'];
   const raw = object.userData?.vth_category;
   if (typeof raw === 'string' && raw.trim()) {
     if (Object.hasOwn(BLENDER_CATEGORY_MAP, raw)) return [BLENDER_CATEGORY_MAP[raw], 'glb-metadata'];
     return [null, 'unknown-metadata']; // Do not override an unknown explicit classification.
   }
-  return fallbackCategory(path);
+  const d = object.userData || {};
+  const source = String(d.source_name || d.original_object || object.name || '');
+  if (d.structural_category === '01 Chassis' && /(?:^|_)LSL(?:_|$)/i.test(source)) return ['perimeter', 'pub10-name'];
+  return fallbackCategory([...path, source]);
 }
 
 export class ComponentExplorer {

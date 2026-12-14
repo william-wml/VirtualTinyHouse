@@ -3,10 +3,10 @@ import { createControls } from './controls.js';
 import { addLighting } from './lighting.js';
 import { StructuralEdges } from './structuralEdges.js';
 
-// Contrasting highlights: champagne hover and warm amber selection.
+// Contrasting highlights: champagne hover and red selection.
 // Colors deliberately differ from the slate-blue viewport and charcoal edges.
 const HOVER_COLOR = 0xfff2cf;
-const SELECT_COLOR = 0xffb833;
+const SELECT_COLOR = 0xff0000;
 const HOVER_INTERVAL_MS = 65;
 
 
